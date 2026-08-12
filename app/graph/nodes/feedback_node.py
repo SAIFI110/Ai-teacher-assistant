@@ -77,4 +77,7 @@ in the original retrieved evidence.
         result.model_dump()
     )
 
+    state["assessment_approval_status"] = None
+ 
+
     return state

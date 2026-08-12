@@ -11,9 +11,9 @@ router = APIRouter()
 graph = create_graph()
 
 
-# ============================================================
-# REQUEST SCHEMAS
-# ============================================================
+
+ # REQUEST SCHEMAS
+
 
 class ChatRequest(BaseModel):
     thread_id: str
@@ -26,9 +26,9 @@ class ResumeRequest(BaseModel):
     feedback: str = ""
 
 
-# ============================================================
+
 # HELPERS
-# ============================================================
+
 
 def get_interrupt_data(config):
 
@@ -50,9 +50,9 @@ def get_interrupt_data(config):
     return None
 
 
-# ============================================================
+
 # CHAT
-# ============================================================
+
 
 @router.post("/chat")
 def chat(request: ChatRequest):
@@ -69,9 +69,9 @@ def chat(request: ChatRequest):
         }
     }
 
-    # ========================================================
+    
     # CHECK EXISTING INTERRUPT
-    # ========================================================
+    
 
     current_state = graph.get_state(config)
 
@@ -135,9 +135,9 @@ def chat(request: ChatRequest):
             ),
         }
 
-    # ========================================================
+    
     # NEW CHAT MESSAGE
-    # ========================================================
+    
 
     initial_state = {
 
@@ -199,9 +199,9 @@ def chat(request: ChatRequest):
         "error": None,
     }
 
-    # ========================================================
+    
     # EXECUTE GRAPH
-    # ========================================================
+    
 
     print(
         "Calling graph.invoke() ..."
@@ -216,12 +216,24 @@ def chat(request: ChatRequest):
         "graph.invoke() finished"
     )
 
-    # ========================================================
+    
     # CHECK INTERRUPT
-    # ========================================================
+    
 
     updated_state = graph.get_state(
         config
+    )
+    if updated_state.next:
+
+     interrupt_data = updated_state.tasks[0].interrupts[0].value
+
+     print("Interrupt detected:")
+     print(interrupt_data)
+
+     result["interrupt"] = interrupt_data
+
+     result["__pending__"] = list(
+        updated_state.next
     )
 
     print(
@@ -233,9 +245,9 @@ def chat(request: ChatRequest):
         config
     )
 
-    # ========================================================
+    
     # RETURN LO SELECTION TO FRONTEND
-    # ========================================================
+    
 
     if interrupt_data:
 
@@ -255,18 +267,18 @@ def chat(request: ChatRequest):
             "state": result,
         }
 
-    # ========================================================
+    
     # NORMAL RESULT
-    # ========================================================
+    
 
     print("=" * 80)
 
     return result
 
 
-# ============================================================
+
 # RESUME ASSESSMENT APPROVAL
-# ============================================================
+
 
 @router.post("/resume")
 def resume(request: ResumeRequest):

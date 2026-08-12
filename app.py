@@ -63,19 +63,15 @@ def get_ai_message(state):
 
 def get_pending_node(state):
     """
-    Determine whether LangGraph is currently interrupted.
-
-    LangGraph can expose pending information through
-    __pending__ depending on the returned state.
+    Get the currently pending graph node from API response.
     """
 
-    pending = state.get("__pending__", [])
+    pending = state.get("pending", [])
 
     if pending:
         return pending[0]
 
     return None
-
 
 def get_pending_interrupt(state):
     """
@@ -354,57 +350,68 @@ for message in st.session_state.messages:
 
 state = st.session_state.last_state
 
-
-# ============================================================
-# LEARNING OUTCOME SELECTION
-# ============================================================
-
+interrupt = None
 
 if state:
+    interrupt = state.get("interrupt")
 
-    pending_node = get_pending_node(state)
+     # =====================================================
+     # LEARNING OUTCOME SELECTION
+     # =====================================================
 
-    interrupt_data = get_pending_interrupt(state)
+if interrupt:
 
-    if (
-        pending_node == "lo_decision"
-        and interrupt_data
-    ):
+    if interrupt.get("type") == "learning_outcome_selection":
 
         st.markdown("---")
+        st.subheader("📚 Select Learning Outcomes")
 
-        st.subheader(
-            "🎯 Select Learning Outcomes"
+        st.info(
+            interrupt.get("message")
         )
 
-        message = interrupt_data.get(
-            "message",
-            "Please select the learning outcomes.",
-        )
-
-        st.info(message)
-
-        learning_outcomes = interrupt_data.get(
+        learning_outcomes = interrupt.get(
             "learning_outcomes",
-            [],
+            []
         )
 
-        if learning_outcomes:
+        selected = []
 
-            for index, learning_outcome in enumerate(
-                learning_outcomes,
-                start=1,
+        for index, lo in enumerate(
+            learning_outcomes,
+            start=1,
+        ):
+
+            if st.checkbox(
+                f"{index}. {lo}",
+                key=f"lo_{index}",
             ):
+                selected.append(str(index))
 
-                st.markdown(
-                    f"**{index}.** "
-                    f"{learning_outcome}"
+        if st.button(
+            "Continue",
+            use_container_width=True,
+        ):
+
+            if not selected:
+
+                st.warning(
+                    "Please select at least one LO."
                 )
 
-        st.caption(
-            "Enter the number(s) you want to use, "
-            "for example: 1 or 1,3,4"
-        )
+            else:
+
+                selection = " ".join(selected)
+
+                result = send_chat(
+                    selection
+                )
+
+                st.session_state.last_state = (
+                    result
+                )
+
+                st.rerun()
 
 
 # ============================================================

@@ -13,10 +13,7 @@ def curriculum_node(
     state: AssessmentState,
 ) -> AssessmentState:
 
-    if not state.get("topic"):
-        raise ValueError(
-            "Topic is missing from the conversation state."
-        )
+    topic = state.get("topic") or "General curriculum exploration"
 
     curriculum_data = load_curriculum()
 
@@ -25,7 +22,7 @@ def curriculum_node(
             "user_query",
             "",
         ),
-        topic=state["topic"],
+        topic=topic,
         assessment_type=state.get(
             "assessment_type"
         ),

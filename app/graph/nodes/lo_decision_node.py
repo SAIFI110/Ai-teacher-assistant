@@ -51,6 +51,9 @@ def lo_decision_node(
         f"{options}\n\n"
         "You can choose one or multiple."
     )
+    if state.get("selected_learning_outcomes"):
+     state["lo_selection_pending"] = False
+     return state
 
     state["lo_selection_pending"] = True
 
@@ -61,6 +64,11 @@ def lo_decision_node(
             "learning_outcomes": learning_outcomes,
         }
     )
+
+    print(
+     "RESUMED LO SELECTION:",
+     repr(teacher_selection)
+)
 
     # --------------------------------------------------
     # Teacher's selection

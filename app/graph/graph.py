@@ -10,6 +10,8 @@ from app.graph.router import (
     conversation_router,
     assessment_router,
     requirement_router,
+    lo_decision_router,
+    chunk_reasoning_router,
 )
 
 
@@ -62,7 +64,16 @@ def create_graph():
     "curriculum",
     "lo_decision",
 )
+# LO DECISION
 
+    graph.add_conditional_edges(
+     "lo_decision",
+     lo_decision_router,
+    {
+        "retriever": "retriever",
+        "interrupt": END,
+    },
+)
    
     # RETRIEVAL
    
@@ -76,10 +87,14 @@ def create_graph():
     # CHUNK REASONING
    
 
-    graph.add_edge(
-        "chunk_reasoning",
-        "assessment",
-    )
+    graph.add_conditional_edges(
+     "chunk_reasoning",
+    chunk_reasoning_router,
+    {
+        "assessment": "assessment",
+        "no_evidence": END,
+    },
+)
 
    
     # ASSESSMENT
@@ -111,6 +126,11 @@ def create_graph():
         "feedback",
         "assessment",
     )
+
+    graph.add_edge(
+     "assessment",
+     "assessment_approval",
+)
 
    
     # FINAL SUMMARY

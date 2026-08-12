@@ -20,22 +20,29 @@ def requirement_check_node(
     if not state.get("number_of_questions"):
         missing.append("number of questions")
 
+    if not state.get("topic"):
+
+     state["teacher_response"] = None
+
+     return state
+
+
     if missing:
 
-        response = (
-            "Before creating the assessment, I need "
-            + ", ".join(missing)
-            + "."
-        )
+     response = (
+        "I can identify the relevant curriculum areas "
+        "first. For the assessment itself, I will also "
+        "need "
+        + ", ".join(missing)
+        + "."
+    )
 
-        state["teacher_response"] = response
+     state["teacher_response"] = response
 
-        state["messages"].append(
-            AIMessage(content=response)
-        )
+     state["messages"].append(
+        AIMessage(content=response)
+    )
 
     else:
 
-        state["teacher_response"] = None
-
-    return state
+     state["teacher_response"] = None
