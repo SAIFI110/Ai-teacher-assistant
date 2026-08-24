@@ -14,23 +14,23 @@ class RetrieverService:
 
     def __init__(self):
 
-       
-        # Qdrant
-       
+        # ============================================================
+        # QDRANT
+        # ============================================================
 
         self.client = get_qdrant_client()
 
-       
-        # Embeddings
-       
+        # ============================================================
+        # EMBEDDINGS
+        # ============================================================
 
         self.embeddings = OpenAIEmbeddings(
             model=Settings.EMBEDDING_MODEL
         )
 
-       
-        # Vector Store
-       
+        # ============================================================
+        # VECTOR STORE
+        # ============================================================
 
         self._initialize_vectorstore()
 
@@ -39,6 +39,10 @@ class RetrieverService:
             collection_name=Settings.COLLECTION_NAME,
             embedding=self.embeddings,
         )
+
+    # ================================================================
+    # INITIALIZE VECTOR STORE
+    # ================================================================
 
     def _initialize_vectorstore(self):
 
@@ -134,7 +138,9 @@ class RetrieverService:
                 },
             )
 
-            documents.append(document)
+            documents.append(
+                document
+            )
 
         QdrantVectorStore.from_documents(
 
@@ -154,25 +160,25 @@ class RetrieverService:
             f"chunks into Qdrant."
         )
 
-   
-    # Retrieval
-   
+    # ================================================================
+    # RETRIEVAL
+    # ================================================================
 
     def retrieve(
         self,
         query: str,
         k: int = 5,
-        candidate_k: int = 10,
-        fetch_k: int = 15,
-        lambda_mult: float = 0.5,
+        candidate_k: int = 15,
+        fetch_k: int = 30,
+        lambda_mult: float = 0.7,
     ):
 
         if not query.strip():
             return []
 
-      
-        # Stage 1: MMR candidate retrieval
-      
+        # ============================================================
+        # STAGE 1: MMR CANDIDATE RETRIEVAL
+        # ============================================================
 
         candidates = (
             self.vectorstore
@@ -192,11 +198,76 @@ class RetrieverService:
             f"{len(candidates)} candidates."
         )
 
-      
-        # Stage 2: Remove duplicate chunks
-      
+        # ============================================================
+        # DEBUG: INSPECT MMR CANDIDATES
+        # ============================================================
+
+        print(
+            "\n=== MMR CANDIDATES ==="
+        )
+
+        for i, document in enumerate(
+            candidates
+        ):
+
+            metadata = (
+                document.metadata or {}
+            )
+
+            print(
+                f"\nMMR Candidate {i + 1}"
+            )
+
+            print(
+                "Chunk ID:",
+                metadata.get(
+                    "chunk_id"
+                )
+            )
+
+            print(
+                "Page:",
+                metadata.get(
+                    "page_start"
+                )
+            )
+
+            print(
+                "Domain:",
+                metadata.get(
+                    "domain"
+                )
+            )
+
+            print(
+                "Subdomain:",
+                metadata.get(
+                    "subdomain"
+                )
+            )
+
+            print(
+                "Learning Outcomes:",
+                metadata.get(
+                    "learning_outcomes"
+                )
+            )
+
+            print(
+                "Content:",
+                document.page_content[:300]
+            )
+
+        print(
+            "\n========================\n"
+        )
+
+        # ============================================================
+        # STAGE 2: REMOVE DUPLICATE CHUNKS
+        # ============================================================
 
         unique_documents = []
+
         seen_chunk_ids = set()
 
         for document in candidates:
@@ -222,9 +293,9 @@ class RetrieverService:
                 document
             )
 
-      
-        # Stage 3: Cross-Encoder reranking
-      
+        # ============================================================
+        # STAGE 3: CROSS-ENCODER RERANKING
+        # ============================================================
 
         reranked = (
             reranker_service.rerank(
@@ -234,9 +305,9 @@ class RetrieverService:
             )
         )
 
-      
-        # Stage 4: Final result format
-      
+        # ============================================================
+        # STAGE 4: FINAL RESULT FORMAT
+        # ============================================================
 
         results = []
 
@@ -259,5 +330,9 @@ class RetrieverService:
 
         return results
 
+
+# ====================================================================
+# SINGLE RETRIEVER SERVICE INSTANCE
+# ====================================================================
 
 retriever_service = RetrieverService()

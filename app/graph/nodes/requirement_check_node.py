@@ -6,36 +6,24 @@ def requirement_check_node(
     state: AssessmentState,
 ) -> AssessmentState:
 
-    missing = []
-
-    if not state.get("assessment_type"):
-        missing.append("assessment type")
-
-    if not state.get("topic"):
-        missing.append("topic")
-
-    if not state.get("difficulty"):
-        missing.append("difficulty")
-
-    if not state.get("number_of_questions"):
-        missing.append("number of questions")
-
-    if missing:
-
+    # --------------------------------------------------
+    # Case 1: Assessment request missing (User query empty)
+    # --------------------------------------------------
+    if not state.get("user_query"):
         response = (
-            "Before creating the assessment, I need "
-            + ", ".join(missing)
-            + "."
+            "Please tell me what kind of assessment "
+            "you would like to create."
         )
 
         state["teacher_response"] = response
-
         state["messages"].append(
             AIMessage(content=response)
         )
+        return state
 
-    else:
-
-        state["teacher_response"] = None
+    # --------------------------------------------------
+    # Case 2: Query exists -> Clear previous teacher response
+    # --------------------------------------------------
+    state["teacher_response"] = None
 
     return state

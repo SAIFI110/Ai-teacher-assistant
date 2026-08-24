@@ -11,9 +11,9 @@ router = APIRouter()
 graph = create_graph()
 
 
-# ============================================================
-# REQUEST SCHEMAS
-# ============================================================
+
+ # REQUEST SCHEMAS
+
 
 class ChatRequest(BaseModel):
     thread_id: str
@@ -26,9 +26,9 @@ class ResumeRequest(BaseModel):
     feedback: str = ""
 
 
-# ============================================================
+
 # HELPERS
-# ============================================================
+
 
 def get_interrupt_data(config):
 
@@ -39,20 +39,64 @@ def get_interrupt_data(config):
 
     for task in snapshot.tasks:
 
-        if task.interrupts:
+        interrupts = getattr(
+            task,
+            "interrupts",
+            None,
+        )
 
-            interrupt_value = (
-                task.interrupts[0].value
-            )
+        if interrupts:
 
-            return interrupt_value
+            interrupt = interrupts[0]
+
+            if hasattr(
+                interrupt,
+                "value",
+            ):
+                return interrupt.value
+
+            if isinstance(
+                interrupt,
+                dict,
+            ):
+                return interrupt
 
     return None
 
 
+def build_chat_response(config, result):
+
+    updated_state = graph.get_state(config)
+
+    response = dict(result)
+
+    response.pop("__interrupt__", None)
+
+    response["pending"] = list(
+        updated_state.next
+    )
+
+    interrupt_data = get_interrupt_data(
+        config
+    )
+
+    if (
+        interrupt_data
+        and interrupt_data.get("type")
+        == "learning_outcome_selection"
+    ):
+        response.pop("learning_outcomes", None)
+
+    response["interrupt"] = (
+        interrupt_data
+        if interrupt_data
+        else None
+    )
+
+    return response
 # ============================================================
 # CHAT
-# ============================================================
+
 
 @router.post("/chat")
 def chat(request: ChatRequest):
@@ -69,9 +113,9 @@ def chat(request: ChatRequest):
         }
     }
 
-    # ========================================================
+    
     # CHECK EXISTING INTERRUPT
-    # ========================================================
+    
 
     current_state = graph.get_state(config)
 
@@ -119,25 +163,66 @@ def chat(request: ChatRequest):
                 updated_state.next
             )
 
-            return result
+            # IMPORTANT:
+            # build_chat_response() checks again whether
+            # another interrupt occurred.
+            return build_chat_response(
+                config,
+                result
+            )
+
+        # ----------------------------------------------------
+        # ASSESSMENT REQUIREMENTS
+        # ----------------------------------------------------
+
+        if pending_node == "assessment_requirements":
+
+            print(
+                "Graph is waiting for assessment requirements."
+            )
+
+            result = graph.invoke(
+                Command(
+                    resume=request.message
+                ),
+                config=config,
+            )
+
+            print(
+                "Assessment requirements received."
+            )
+
+            updated_state = graph.get_state(
+                config
+            )
+
+            print(
+                "Pending Nodes after assessment requirements:",
+                updated_state.next
+            )
+
+            return build_chat_response(
+                config,
+                result
+            )
 
         # ----------------------------------------------------
         # ASSESSMENT APPROVAL
         # ----------------------------------------------------
 
-        return {
-            "error": (
-                "Assessment is waiting for approval. "
-                "Please approve or request revision."
-            ),
-            "pending": list(
-                current_state.next
-            ),
-        }
+        return build_chat_response(
+            config,
+            {
+                "error": (
+                    "Assessment is waiting for approval. "
+                    "Please approve or request revision."
+                )
+            }
+        )
 
-    # ========================================================
+    
     # NEW CHAT MESSAGE
-    # ========================================================
+    
 
     initial_state = {
 
@@ -199,9 +284,9 @@ def chat(request: ChatRequest):
         "error": None,
     }
 
-    # ========================================================
+    
     # EXECUTE GRAPH
-    # ========================================================
+    
 
     print(
         "Calling graph.invoke() ..."
@@ -216,57 +301,40 @@ def chat(request: ChatRequest):
         "graph.invoke() finished"
     )
 
-    # ========================================================
-    # CHECK INTERRUPT
-    # ========================================================
-
     updated_state = graph.get_state(
         config
     )
+    if updated_state.next:
 
-    print(
-        "Pending Nodes after execution:",
+     interrupt_data = updated_state.tasks[0].interrupts[0].value
+
+     print("Interrupt detected:")
+     print(interrupt_data)
+
+     result["interrupt"] = interrupt_data
+
+     result["__pending__"] = list(
         updated_state.next
     )
 
-    interrupt_data = get_interrupt_data(
-        config
+    print(
+        "Pending Nodes after graph execution:",
+        updated_state.next
     )
 
     # ========================================================
-    # RETURN LO SELECTION TO FRONTEND
+    # SINGLE RESPONSE PATH
     # ========================================================
 
-    if interrupt_data:
-
-        print(
-            "Interrupt detected:"
-        )
-
-        print(
-            interrupt_data
-        )
-
-        return {
-            "interrupt": interrupt_data,
-            "pending": list(
-                updated_state.next
-            ),
-            "state": result,
-        }
-
-    # ========================================================
-    # NORMAL RESULT
-    # ========================================================
-
-    print("=" * 80)
-
-    return result
+    return build_chat_response(
+        config,
+        result
+    )
 
 
-# ============================================================
+
 # RESUME ASSESSMENT APPROVAL
-# ============================================================
+
 
 @router.post("/resume")
 def resume(request: ResumeRequest):
@@ -295,27 +363,34 @@ def resume(request: ResumeRequest):
 
     if not current_state.next:
 
-        return {
-            "error": (
-                "This conversation is not "
-                "waiting for approval."
-            )
-        }
+        return build_chat_response(
+            config,
+            {
+                "error": (
+                    "This conversation is not "
+                    "waiting for approval."
+                )
+            }
+        )
 
     pending_node = current_state.next[0]
 
     if pending_node != "assessment_approval":
 
-        return {
-            "error": (
-                f"Graph is currently waiting at "
-                f"'{pending_node}', not "
-                "assessment approval."
-            ),
-            "pending": list(
-                current_state.next
-            ),
-        }
+        return build_chat_response(
+            config,
+            {
+                "error": (
+                    f"Graph is currently waiting at "
+                    f"'{pending_node}', not "
+                    "assessment approval."
+                )
+            }
+        )
+
+    # ========================================================
+    # RESUME GRAPH
+    # ========================================================
 
     result = graph.invoke(
         Command(
@@ -341,4 +416,9 @@ def resume(request: ResumeRequest):
 
     print("=" * 80)
 
-    return result
+    # IMPORTANT:
+    # This checks again for a second interrupt.
+    return build_chat_response(
+        config,
+        result
+    )

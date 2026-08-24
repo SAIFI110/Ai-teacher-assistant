@@ -23,7 +23,7 @@ class CurriculumService:
     def analyze_curriculum(
         self,
         teacher_query: str,
-        topic: str,
+        topic: str | None,
         assessment_type: str | None,
         difficulty: str | None,
         curriculum_data: str,
@@ -31,7 +31,12 @@ class CurriculumService:
 
         prompt = CURRICULUM_PROMPT.format_messages(
             teacher_query=teacher_query,
-            topic=topic,
+            topic=(
+    topic
+    or "Not specifically provided. "
+    "Reason from the teacher's request and "
+    "the curriculum data."
+),
             assessment_type=(
                 assessment_type
                 or "Not specified"

@@ -36,23 +36,21 @@ if "last_state" not in st.session_state:
 # HELPER FUNCTIONS
 # ============================================================
 
-
 def get_ai_message(state):
-    """
-    Extract the latest AI message from LangGraph state.
-    """
+    """Return the latest AI message from graph state."""
+
+    if not state:
+        return None
 
     messages = state.get("messages", [])
 
     for message in reversed(messages):
 
-        # LangChain message object
         if hasattr(message, "type"):
 
             if message.type == "ai":
                 return message.content
 
-        # Dictionary message
         elif isinstance(message, dict):
 
             if message.get("type") == "ai":
@@ -62,63 +60,180 @@ def get_ai_message(state):
 
 
 def get_pending_node(state):
-    """
-    Determine whether LangGraph is currently interrupted.
+    """Return the first pending LangGraph node."""
 
-    LangGraph can expose pending information through
-    __pending__ depending on the returned state.
-    """
+    if not state:
+        return None
 
-    pending = state.get("__pending__", [])
+    pending = state.get("pending", [])
 
     if pending:
         return pending[0]
 
     return None
 
-
 def get_pending_interrupt(state):
-    """
-    Extract interrupt payload if available.
+    """Return normalized interrupt payload."""
 
-    This is useful for displaying LO choices.
-    """
+    if not state:
+        return None
 
     interrupts = state.get("__interrupt__", [])
 
     if not interrupts:
         return None
 
-    interrupt_data = interrupts[0]
+    interrupt = interrupts[0]
 
-    # Depending on LangGraph serialization
-    if hasattr(interrupt_data, "value"):
-        return interrupt_data.value
+    if isinstance(interrupt, dict):
+        return interrupt
 
-    if isinstance(interrupt_data, dict):
-        return interrupt_data.get("value", interrupt_data)
+    if hasattr(interrupt, "value"):
+
+        value = interrupt.value
+
+        if isinstance(value, dict):
+            return value
 
     return None
 
 
-def display_question(question, index):
+def normalize_response(result):
     """
-    Display one assessment question.
+    Normalize FastAPI response into the format
+    expected by the Streamlit UI.
+
+    Backend returns:
+
+        pending
+        interrupt
+
+    Streamlit internally uses:
+
+        __pending__
+        __interrupt__
     """
 
-    st.markdown(f"### Question {index}")
+    if not result:
+        return {}
+
+    state = dict(result)
+
+    # --------------------------------------------------------
+    # Pending
+    # --------------------------------------------------------
+
+    pending = result.get("pending")
+
+    if pending is None:
+        pending = result.get("__pending__", [])
+
+    if pending is None:
+        pending = []
+
+    state["__pending__"] = list(pending)
+
+    # --------------------------------------------------------
+    # Interrupt
+    # --------------------------------------------------------
+
+    interrupt_data = result.get("interrupt")
+
+    if interrupt_data is None:
+
+        existing_interrupt = result.get(
+            "__interrupt__",
+            []
+        )
+
+        if existing_interrupt:
+
+            interrupt_data = existing_interrupt[0]
+
+    if interrupt_data:
+
+        state["__interrupt__"] = [
+            interrupt_data
+        ]
+
+    else:
+
+        state["__interrupt__"] = []
+
+    return state
+
+
+# ============================================================
+# API FUNCTIONS
+# ============================================================
+
+def send_chat(message):
+    """Send message to FastAPI /chat."""
+
+    payload = {
+        "thread_id": st.session_state.thread_id,
+        "message": message,
+    }
+
+    response = requests.post(
+        f"{API_URL}/chat",
+        json=payload,
+        timeout=180,
+    )
+
+    response.raise_for_status()
+
+    return response.json()
+
+
+def send_resume(
+    approval_status,
+    feedback="",
+):
+    """Send assessment approval/revision to FastAPI."""
+
+    payload = {
+        "thread_id": st.session_state.thread_id,
+        "approval_status": approval_status,
+        "feedback": feedback,
+    }
+
+    response = requests.post(
+        f"{API_URL}/resume",
+        json=payload,
+        timeout=180,
+    )
+
+    response.raise_for_status()
+
+    return response.json()
+
+
+# ============================================================
+# ASSESSMENT DISPLAY
+# ============================================================
+
+def display_question(question, index):
+    """Display a single assessment question."""
+
+    st.markdown(
+        f"### Question {index}"
+    )
 
     if question.get("domain"):
+
         st.caption(
             f"Domain: {question['domain']}"
         )
 
     if question.get("subdomain"):
+
         st.caption(
             f"Subdomain: {question['subdomain']}"
         )
 
     if question.get("learning_outcome"):
+
         st.caption(
             "Learning Outcome: "
             f"{question['learning_outcome']}"
@@ -130,6 +245,7 @@ def display_question(question, index):
     )
 
     if question_text:
+
         st.markdown(
             f"**{question_text}**"
         )
@@ -142,6 +258,7 @@ def display_question(question, index):
     if options:
 
         for option in options:
+
             st.markdown(
                 f"- {option}"
             )
@@ -160,13 +277,12 @@ def display_question(question, index):
         )
 
         if explanation:
+
             st.write(explanation)
 
 
 def display_assessment(assessment):
-    """
-    Display generated assessment.
-    """
+    """Display generated assessment."""
 
     if not assessment:
         return
@@ -174,8 +290,7 @@ def display_assessment(assessment):
     st.markdown("---")
 
     st.markdown(
-        f"## 📄 "
-        f"{assessment.get('title', 'Assessment')}"
+        f"## 📄 {assessment.get('title', 'Assessment')}"
     )
 
     topic = assessment.get(
@@ -189,11 +304,13 @@ def display_assessment(assessment):
     )
 
     if topic:
+
         st.caption(
             f"Topic: {topic}"
         )
 
     if assessment_type:
+
         st.caption(
             f"Type: {assessment_type}"
         )
@@ -217,70 +334,14 @@ def display_assessment(assessment):
 
 
 # ============================================================
-# API FUNCTIONS
-# ============================================================
-
-
-def send_chat(message):
-    """
-    Send a message to /chat.
-
-    /chat handles:
-    1. New conversation
-    2. Greeting
-    3. Assessment request
-    4. LO selection after interrupt
-    """
-
-    payload = {
-        "thread_id": st.session_state.thread_id,
-        "message": message,
-    }
-
-    response = requests.post(
-        f"{API_URL}/chat",
-        json=payload,
-        timeout=180,
-    )
-
-    response.raise_for_status()
-
-    return response.json()
-
-
-def send_resume(
-    approval_status,
-    feedback="",
-):
-    """
-    Resume assessment approval/revision.
-    """
-
-    payload = {
-        "thread_id": st.session_state.thread_id,
-        "approval_status": approval_status,
-        "feedback": feedback,
-    }
-
-    response = requests.post(
-        f"{API_URL}/resume",
-        json=payload,
-        timeout=180,
-    )
-
-    response.raise_for_status()
-
-    return response.json()
-
-
-# ============================================================
 # SIDEBAR
 # ============================================================
 
-
 with st.sidebar:
 
-    st.title("🎓 AI Teacher Assistant")
+    st.title(
+        "AI Teacher Assistant"
+    )
 
     st.caption(
         "Curriculum-aligned assessment assistant"
@@ -295,7 +356,7 @@ with st.sidebar:
     )
 
     if st.button(
-        "➕ New Conversation",
+        "New Conversation",
         use_container_width=True,
     ):
 
@@ -314,8 +375,9 @@ with st.sidebar:
 # HEADER
 # ============================================================
 
-
-st.title("AI Teacher Assistant")
+st.title(
+    "AI Teacher Assistant"
+)
 
 st.caption(
     "Ask questions, create curriculum-aligned "
@@ -326,7 +388,6 @@ st.caption(
 # ============================================================
 # CHAT HISTORY
 # ============================================================
-
 
 for message in st.session_state.messages:
 
@@ -348,69 +409,301 @@ for message in st.session_state.messages:
 
 
 # ============================================================
-# CURRENT GRAPH STATE
+# CURRENT STATE
 # ============================================================
 
-
 state = st.session_state.last_state
+
+pending_node = get_pending_node(state)
+
+interrupt_data = get_pending_interrupt(state)
+
+
+# ============================================================
+# DEBUG
+# ============================================================
+
+with st.expander(
+    "🔧 Debug Graph State",
+    expanded=False,
+):
+
+    st.write(
+        "DEBUG PENDING NODE:",
+        pending_node,
+    )
+
+    st.write(
+        "DEBUG INTERRUPT:",
+        interrupt_data,
+    )
+
+    st.json(
+        state if state else {}
+    )
 
 
 # ============================================================
 # LEARNING OUTCOME SELECTION
 # ============================================================
 
+if (
+    pending_node == "lo_decision"
+    and interrupt_data
+):
 
-if state:
+    st.markdown("---")
 
-    pending_node = get_pending_node(state)
+    st.subheader(
+        "🎯 Select Learning Outcomes"
+    )
 
-    interrupt_data = get_pending_interrupt(state)
+    message = interrupt_data.get(
+        "message",
+        "Please select the learning outcomes.",
+    )
 
-    if (
-        pending_node == "lo_decision"
-        and interrupt_data
+    st.info(message)
+
+    learning_outcomes = interrupt_data.get(
+        "learning_outcomes",
+        [],
+    )
+
+    if learning_outcomes:
+
+        for index, learning_outcome in enumerate(
+            learning_outcomes,
+            start=1,
+        ):
+
+            st.markdown(
+                f"**{index}.** {learning_outcome}"
+            )
+
+    st.caption(
+        "Enter one or multiple outcome numbers."
+    )
+
+    lo_selection = st.text_input(
+        "Learning Outcome Selection",
+        placeholder="Example: 3,4",
+        key="lo_selection",
+    )
+
+    if st.button(
+        "▶️ Continue with Selected Outcomes",
+        use_container_width=True,
+        key="lo_continue_button",
     ):
 
-        st.markdown("---")
+        if not lo_selection.strip():
 
-        st.subheader(
-            "🎯 Select Learning Outcomes"
-        )
+            st.warning(
+                "Please select at least one learning outcome."
+            )
 
-        message = interrupt_data.get(
-            "message",
-            "Please select the learning outcomes.",
-        )
+        else:
 
-        st.info(message)
-
-        learning_outcomes = interrupt_data.get(
-            "learning_outcomes",
-            [],
-        )
-
-        if learning_outcomes:
-
-            for index, learning_outcome in enumerate(
-                learning_outcomes,
-                start=1,
+            with st.spinner(
+                "Processing selected learning outcomes..."
             ):
+            
 
-                st.markdown(
-                    f"**{index}.** "
-                    f"{learning_outcome}"
+                try:
+
+                    result = send_chat(
+                        lo_selection.strip()
+                    )
+
+                    # --------------------------------------------
+                    # IMPORTANT:
+                    # Save backend response BEFORE rerun
+                    # --------------------------------------------
+
+                    state = normalize_response(
+                        result
+                    )
+
+                    st.session_state.last_state = state
+
+                    st.rerun()
+
+                except requests.exceptions.RequestException as e:
+
+                    st.error(
+                        f"Backend request failed: {e}"
+                    )
+
+                except Exception as e:
+
+                    st.error(
+                        f"Unexpected error: {e}"
+                    )
+
+    # --------------------------------------------------------
+    # IMPORTANT
+    #
+    # Do not render normal chat input while graph is waiting
+    # for LO selection.
+    # --------------------------------------------------------
+
+    st.stop()
+
+
+# ============================================================
+# ASSESSMENT REQUIREMENTS
+# ============================================================
+
+if (
+    pending_node == "assessment_requirements"
+    and interrupt_data
+):
+
+    st.markdown("---")
+
+    st.subheader(
+        "📝 Configure Assessment"
+    )
+
+    message = interrupt_data.get(
+        "message",
+        "Please provide the assessment requirements.",
+    )
+
+    st.info(message)
+
+    # --------------------------------------------------------
+    # Selected Learning Outcomes
+    # --------------------------------------------------------
+
+    selected_los = interrupt_data.get(
+        "selected_learning_outcomes",
+        [],
+    )
+
+    if selected_los:
+
+        st.markdown(
+            "### 🎯 Selected Learning Outcomes"
+        )
+
+        for index, learning_outcome in enumerate(
+            selected_los,
+            start=1,
+        ):
+
+            st.markdown(
+                f"**{index}.** {learning_outcome}"
+            )
+
+    st.markdown("---")
+
+    # --------------------------------------------------------
+    # Assessment Type
+    # --------------------------------------------------------
+
+    assessment_type = st.selectbox(
+        "Assessment Type",
+        [
+            "MCQs",
+            "Short Questions",
+        ],
+        key="assessment_type_input",
+    )
+
+    # --------------------------------------------------------
+    # Number of Questions
+    # --------------------------------------------------------
+
+    number_of_questions = st.number_input(
+        "Number of Questions",
+        min_value=1,
+        max_value=50,
+        value=5,
+        step=1,
+        key="number_of_questions_input",
+    )
+
+    # --------------------------------------------------------
+    # Difficulty
+    # --------------------------------------------------------
+
+    difficulty = st.selectbox(
+        "Difficulty",
+        [
+            "Easy",
+            "Medium",
+            "Hard",
+        ],
+        key="difficulty_input",
+    )
+
+    # --------------------------------------------------------
+    # Continue
+    # --------------------------------------------------------
+
+    if st.button(
+        "▶️ Generate Assessment",
+        use_container_width=True,
+        key="requirements_continue_button",
+    ):
+
+        # Natural-language message is sent to the existing
+        # backend exactly through /chat.
+        requirements_message = (
+            f"Assessment type is {assessment_type}, "
+            f"number of questions is {number_of_questions}, "
+            f"and difficulty is {difficulty}."
+        )
+
+        with st.spinner(
+            "Processing assessment requirements..."
+        ):
+
+            try:
+
+                result = send_chat(
+                    requirements_message
                 )
 
-        st.caption(
-            "Enter the number(s) you want to use, "
-            "for example: 1 or 1,3,4"
-        )
+                # --------------------------------------------
+                # Save new graph state
+                # --------------------------------------------
+
+                state = normalize_response(
+                    result
+                )
+
+                st.session_state.last_state = state
+
+                st.rerun()
+
+            except requests.exceptions.RequestException as e:
+
+                st.error(
+                    f"Backend request failed: {e}"
+                )
+
+            except Exception as e:
+
+                st.error(
+                    f"Unexpected error: {e}"
+                )
+
+    # --------------------------------------------------------
+    # IMPORTANT
+    #
+    # Graph is waiting for assessment requirements.
+    # Normal chat input MUST NOT appear.
+    # --------------------------------------------------------
+
+    st.stop()
 
 
 # ============================================================
-# ASSESSMENT APPROVAL
+# DISPLAY GENERATED ASSESSMENT
 # ============================================================
-
 
 if state:
 
@@ -419,52 +712,127 @@ if state:
         {},
     )
 
-    pending_node = get_pending_node(state)
+    if assessment:
 
-    if (
-        assessment
-        and pending_node == "assessment_approval"
-    ):
-
-        st.markdown("---")
-
-        st.subheader(
-            "👨‍🏫 Teacher Review"
+        display_assessment(
+            assessment
         )
 
-        st.info(
-            "Please review the assessment. "
-            "You can approve it or request changes."
-        )
 
-        col1, col2 = st.columns(2)
+# ============================================================
+# ASSESSMENT APPROVAL / REVISION
+# ============================================================
 
-        # ----------------------------------------------------
-        # APPROVE
-        # ----------------------------------------------------
+if pending_node == "assessment_approval":
 
-        with col1:
+    st.markdown("---")
 
-            if st.button(
-                "✅ Approve Assessment",
-                use_container_width=True,
+    st.subheader(
+        "👨‍🏫 Review Assessment"
+    )
+
+    st.info(
+        "Please review the generated assessment. "
+        "You can approve it or request a revision."
+    )
+
+    col1, col2 = st.columns(2)
+
+    # --------------------------------------------------------
+    # APPROVE
+    # --------------------------------------------------------
+
+    with col1:
+
+        if st.button(
+            "✅ Approve Assessment",
+            use_container_width=True,
+            key="approve_assessment",
+        ):
+
+            with st.spinner(
+                "Finalizing assessment..."
             ):
 
+                try:
+
+                    result = send_resume(
+                        approval_status="approved"
+                    )
+
+                    state = normalize_response(
+                        result
+                    )
+
+                    st.session_state.last_state = state
+
+                    st.rerun()
+
+                except requests.exceptions.RequestException as e:
+
+                    st.error(
+                        f"Backend request failed: {e}"
+                    )
+
+                except Exception as e:
+
+                    st.error(
+                        f"Error: {e}"
+                    )
+
+    # --------------------------------------------------------
+    # REVISION
+    # --------------------------------------------------------
+
+    with col2:
+
+        feedback = st.text_area(
+            "What should be changed?",
+            placeholder=(
+                "Example: Change Question 2 "
+                "to a more conceptual question."
+            ),
+            key="revision_feedback",
+        )
+
+        if st.button(
+            "🔄 Request Revision",
+            use_container_width=True,
+            key="request_revision",
+        ):
+
+            if not feedback.strip():
+
+                st.warning(
+                    "Please describe what you want changed."
+                )
+
+            else:
+
                 with st.spinner(
-                    "Finalizing assessment..."
+                    "Revising assessment..."
                 ):
 
                     try:
 
                         result = send_resume(
-                            approval_status="approved"
+                            approval_status="needs_revision",
+                            feedback=feedback,
                         )
 
-                        st.session_state.last_state = (
+                        state = normalize_response(
                             result
                         )
 
+                        st.session_state.last_state = state
+
                         st.rerun()
+
+                    except requests.exceptions.RequestException as e:
+
+                        st.error(
+                            f"Backend request failed: {e}"
+                        )
 
                     except Exception as e:
 
@@ -472,64 +840,10 @@ if state:
                             f"Error: {e}"
                         )
 
-        # ----------------------------------------------------
-        # REVISION
-        # ----------------------------------------------------
-
-        with col2:
-
-            feedback = st.text_area(
-                "What should be changed?",
-                placeholder=(
-                    "Example: Change Question 2 "
-                    "to a more conceptual question."
-                ),
-                key="revision_feedback",
-            )
-
-            if st.button(
-                "🔄 Request Revision",
-                use_container_width=True,
-            ):
-
-                if not feedback.strip():
-
-                    st.warning(
-                        "Please describe what you want changed."
-                    )
-
-                else:
-
-                    with st.spinner(
-                        "Revising assessment..."
-                    ):
-
-                        try:
-
-                            result = send_resume(
-                                approval_status=(
-                                    "needs_revision"
-                                ),
-                                feedback=feedback,
-                            )
-
-                            st.session_state.last_state = (
-                                result
-                            )
-
-                            st.rerun()
-
-                        except Exception as e:
-
-                            st.error(
-                                f"Error: {e}"
-                            )
-
 
 # ============================================================
 # FINAL SUMMARY
 # ============================================================
-
 
 if state:
 
@@ -545,13 +859,14 @@ if state:
             "📝 Summary"
         )
 
-        st.markdown(summary)
+        st.markdown(
+            summary
+        )
 
 
 # ============================================================
 # FINAL OUTPUT
 # ============================================================
-
 
 if state:
 
@@ -574,23 +889,45 @@ if state:
                 "📋 Final Assessment"
             )
 
-            st.markdown(markdown)
+            st.markdown(
+                markdown
+            )
 
 
 # ============================================================
-# CHAT INPUT
+# NORMAL CHAT INPUT
 # ============================================================
 
+# At this point these are the only states where normal chat
+# input should be allowed.
 
-prompt = st.chat_input(
-    "Ask me something or create an assessment..."
+pending_node = get_pending_node(
+    st.session_state.last_state
 )
 
+if pending_node not in (
+    "lo_decision",
+    "assessment_requirements",
+    "assessment_approval",
+):
+
+    prompt = st.chat_input(
+        "Ask me something or create an assessment..."
+    )
+
+else:
+
+    prompt = None
+
+
+# ============================================================
+# PROCESS NORMAL USER MESSAGE
+# ============================================================
 
 if prompt:
 
     # --------------------------------------------------------
-    # Display teacher message
+    # Display user message
     # --------------------------------------------------------
 
     st.session_state.messages.append(
@@ -611,45 +948,51 @@ if prompt:
 
     with st.chat_message("assistant"):
 
-        with st.spinner(
-            "Thinking..."
-        ):
+        with st.spinner("Thinking..."):
 
             try:
 
-                result = send_chat(prompt)
+                result = send_chat(
+                    prompt
+                )
 
-                st.session_state.last_state = (
+                state = normalize_response(
                     result
                 )
 
-                # ------------------------------------------------
-                # AI RESPONSE
-                # ------------------------------------------------
+                st.session_state.last_state = state
 
-                ai_response = get_ai_message(
-                    result
-                )
+                # --------------------------------------------
+                # AI response
+                # --------------------------------------------
 
-                if ai_response:
+                ai_response = get_ai_message(state)
 
-                    st.markdown(
-                        ai_response
-                    )
 
+                pending_node = get_pending_node(state)
+                if (
+                    ai_response
+                    and pending_node not in (
+                    "lo_decision",
+                    "assessment_requirements",
+                    "assessment_approval",
+    )
+):                   
+                    st.markdown(ai_response)
                     st.session_state.messages.append(
-                        {
-                            "role": "assistant",
-                            "type": "text",
-                            "content": ai_response,
-                        }
-                    )
+        {
+            "role": "assistant",
+            "type": "text",
+            "content": ai_response,
+        }
+    )
 
-                # ------------------------------------------------
-                # ASSESSMENT
-                # ------------------------------------------------
 
-                assessment = result.get(
+                # --------------------------------------------
+                # Assessment
+                # --------------------------------------------
+
+                assessment = state.get(
                     "assessment",
                     {},
                 )
@@ -668,17 +1011,21 @@ if prompt:
                         }
                     )
 
-                # ------------------------------------------------
-                # ERROR
-                # ------------------------------------------------
+                # --------------------------------------------
+                # Error
+                # --------------------------------------------
 
-                error = result.get(
+                error = state.get(
                     "error"
                 )
 
                 if error:
 
                     st.error(error)
+
+                # --------------------------------------------
+                # IMPORTANT
+                # --------------------------------------------
 
                 st.rerun()
 
