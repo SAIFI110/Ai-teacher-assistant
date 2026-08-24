@@ -1,5 +1,6 @@
 from langgraph.graph import StateGraph
 
+from app.graph.nodes.assessment_requirements_node import assessment_requirements_node
 from app.graph.state import AssessmentState
 from app.graph.nodes.conversation_node import conversation_node
 from app.graph.nodes.curriculam_node import curriculum_node
@@ -45,7 +46,10 @@ def build_graph() -> StateGraph:
     "lo_decision",
     lo_decision_node,
 )
-
+    graph.add_node(
+    "assessment_requirements",
+    assessment_requirements_node,
+)
   
     # Retrieval
     # MMR + Cross-Encoder

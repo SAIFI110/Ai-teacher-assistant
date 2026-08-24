@@ -46,10 +46,10 @@ def assessment_node(
             subdomain=state.get(
                 "subdomain",
             ),
-            learning_outcomes=state.get(
-                "learning_outcomes",
-                [],
-            ),
+           learning_outcomes=state.get(
+    "selected_learning_outcomes",
+    [],
+),
             context=context,
         )
     )

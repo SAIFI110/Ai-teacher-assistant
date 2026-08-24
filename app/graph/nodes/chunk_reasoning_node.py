@@ -46,10 +46,10 @@ def chunk_reasoning_node(
             subdomain=state.get(
                 "subdomain",
             ),
-            learning_outcomes=state.get(
-                "learning_outcomes",
-                [],
-            ),
+           learning_outcomes=state.get(
+           "selected_learning_outcomes",
+    [],
+),
             retrieved_chunks=retrieved_chunks,
         )
     )

@@ -14,7 +14,6 @@ from app.graph.router import (
     chunk_reasoning_router,
 )
 
-
 conn = sqlite3.connect(
     str(Settings.CHECKPOINT_PATH),
     check_same_thread=False,
@@ -64,16 +63,15 @@ def create_graph():
     "curriculum",
     "lo_decision",
 )
-# LO DECISION
+    graph.add_edge(
+        "lo_decision",
+        "assessment_requirements",
+    )
 
-    graph.add_conditional_edges(
-     "lo_decision",
-     lo_decision_router,
-    {
-        "retriever": "retriever",
-        "interrupt": END,
-    },
-)
+    graph.add_edge(
+        "assessment_requirements",
+        "retriever",
+    )
    
     # RETRIEVAL
    
