@@ -9,66 +9,41 @@ def retriever_node(
 ) -> AssessmentState:
 
     learning_outcomes = state.get(
-        "learning_outcomes",
+        "selected_learning_outcomes",
         [],
     )
+  # Clean, natural language semantic query construction
+    query_parts = []
+    topic = state.get("topic")
+    if topic:
+        query_parts.append(topic)
 
-    query_parts = [
+    if learning_outcomes:
+        query_parts.append(". ".join(learning_outcomes))
 
-        f"Teacher Request: "
-        f"{state.get('user_query', '')}",
+    query = " ".join(query_parts).strip()
 
-        f"Topic: "
-        f"{state.get('topic', '')}",
+    if not query:
+        query = state.get("user_query", "").strip()
 
-        f"Assessment Type: "
-        f"{state.get('assessment_type', '')}",
-
-        f"Difficulty: "
-        f"{state.get('difficulty', '')}",
-
-        f"Domain: "
-        f"{state.get('domain', '')}",
-
-        f"Subdomain: "
-        f"{state.get('subdomain', '')}",
-
-        "Learning Outcomes:\n"
-        + "\n".join(
-            learning_outcomes
-        ),
-    ]
-
-    query = "\n".join(
-        query_parts
-    )
-
-    print(
-        "\n=== RETRIEVAL QUERY ==="
-    )
-
+    print("\n=== RETRIEVAL QUERY ===")
     print(query)
-
-    print(
-        "====\n"
-    )
+    print("====\n")
+    # ============================================================
+    # RETRIEVAL
+    # ============================================================
 
     results = (
         retriever_service.retrieve(
             query=query,
 
-            # Final number of chunks
-            # passed forward.
             k=5,
 
-            # MMR candidate pool
-            candidate_k=10,
+            candidate_k=15,
 
-            # Initial Qdrant candidate pool
-            fetch_k=15,
+            fetch_k=30,
 
-            # Balanced relevance/diversity
-            lambda_mult=0.5,
+            lambda_mult=0.7,
         )
     )
 
@@ -111,14 +86,33 @@ def retriever_node(
         )
 
         print(
-            doc.page_content[:300]
+            "Domain:",
+            metadata.get(
+                "domain"
+            ),
+        )
+
+        print(
+            "Subdomain:",
+            metadata.get(
+                "subdomain"
+            ),
+        )
+
+        print(
+            "Learning Outcomes:",
+            metadata.get(
+                "learning_outcomes"
+            ),
+        )
+
+        print(
+            doc.page_content[:500]
         )
 
         retrieved_chunks.append(
             {
-                "content": (
-                    doc.page_content
-                ),
+                "content": doc.page_content,
                 "metadata": metadata,
             }
         )
@@ -131,22 +125,22 @@ def retriever_node(
         "====\n"
     )
 
-    state[
-        "retrieval_query"
-    ] = query
+    # ============================================================
+    # SAVE RETRIEVAL RESULTS
+    # ============================================================
 
-    state[
-        "retrieved_chunks"
-    ] = retrieved_chunks
+    state["retrieval_query"] = query
 
-    state[
-        "retrieval_scores"
-    ] = retrieval_scores
+    state["retrieved_chunks"] = (
+        retrieved_chunks
+    )
 
-    # These are currently the
-    # final reranked chunks.
-    state[
-        "ranked_chunks"
-    ] = retrieved_chunks
+    state["retrieval_scores"] = (
+        retrieval_scores
+    )
+
+    state["ranked_chunks"] = (
+        retrieved_chunks
+    )
 
     return state

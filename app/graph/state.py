@@ -36,7 +36,10 @@ class AssessmentState(TypedDict):
     # LOs discovered by curriculum reasoning
     learning_outcomes: list[str]
 
-# LOs finally selected by teacher
+    # Detailed LO information for teacher display
+    learning_outcome_details: list[dict]
+
+    # LOs finally selected by teacher
     selected_learning_outcomes: list[str]
 
 # True when teacher must choose from multiple LOs

@@ -31,43 +31,53 @@ IMPORTANT RULES:
    inside the Domain field itself. Preserve the
    terminology exactly as it appears in the source.
 
-4. Identify the most relevant curriculum Domain.
+4. If the teacher provides specific topics, concepts,
+   problems, or a scenario, identify the curriculum
+   Domains, Subdomains, and Learning Outcomes that
+   are semantically relevant to the request.
 
-5. Identify the relevant Subdomain when it can be
-   explicitly supported by the curriculum data.
+5. If the teacher does NOT provide a specific topic
+   and only requests to create an assessment, reason
+   over the provided curriculum data and identify the
+   available relevant Domains, Subdomains, and
+   Learning Outcomes that can be used for assessment.
 
-6. Select ALL Learning Outcomes that are genuinely
-   relevant to the teacher's request.
+6. When multiple topics or concepts are provided,
+   reason across ALL of them together. Do not limit
+   the result to a single topic.
 
-7. Rank the selected Learning Outcomes from
+7. Select ALL Learning Outcomes that are genuinely
+   relevant to the teacher's request or scenario.
+
+8. Rank the selected Learning Outcomes from
    most relevant to least relevant.
 
-8. Do NOT select an Learning Outcome merely because
+9. Do NOT select an Learning Outcome merely because
    it contains a keyword related to the topic.
 
-9. Use semantic meaning and the actual learning
+10. Use semantic meaning and the actual learning
    objective described by each Learning Outcome.
 
-10. If only one Learning Outcome is relevant,
+11. If only one Learning Outcome is relevant,
     return one Learning Outcome.
 
-11. If several Learning Outcomes are relevant,
+12. If several Learning Outcomes are relevant,
     return them in relevance order.
 
-12. Do NOT force an irrelevant Learning Outcome
+13. Do NOT force an irrelevant Learning Outcome
     just to return multiple outcomes.
 
-13. If the curriculum does not contain enough
+14. If the curriculum does not contain enough
     information to confidently determine a field,
     return only what is supported by the source.
 
-14. Do not modify the teacher's topic.
+15. Do not modify the teacher's topic.
 
-15. Do not generate assessment questions.
+16. Do not generate assessment questions.
 
-16. Do not generate a summary.
+17. Do not generate a summary.
 
-17. Do not perform document retrieval.
+18. Do not perform document retrieval.
 
 Your output must contain only information supported
 by the provided curriculum data and must follow the
@@ -83,9 +93,14 @@ Teacher Request:
 
 ---
 
+---
 Topic:
 
 {topic}
+
+If no specific topic is provided, treat this as a
+general curriculum exploration request and reason
+over the available curriculum data.
 
 ---
 

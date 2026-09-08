@@ -15,7 +15,19 @@ def requirement_router(state):
 
     return "curriculum"
 
+def lo_decision_router(state):
 
+    if state.get("selected_learning_outcomes"):
+        return "retriever"
+
+    return "interrupt"
+
+def chunk_reasoning_router(state):
+
+    if state.get("context"):
+        return "assessment"
+
+    return "no_evidence"
 def assessment_router(
     state,
 ):

@@ -7,10 +7,7 @@ from app.prompts.summary_prompt import SUMMARY_PROMPT
 
 
 class SummaryService:
-    """
-    Generates a concise teaching summary
-    from the retrieved curriculum content.
-    """
+  
 
     def __init__(self):
 

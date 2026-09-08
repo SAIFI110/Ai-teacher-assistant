@@ -10,8 +10,9 @@ from app.graph.router import (
     conversation_router,
     assessment_router,
     requirement_router,
+    lo_decision_router,
+    chunk_reasoning_router,
 )
-
 
 conn = sqlite3.connect(
     str(Settings.CHECKPOINT_PATH),
@@ -62,7 +63,15 @@ def create_graph():
     "curriculum",
     "lo_decision",
 )
+    graph.add_edge(
+        "lo_decision",
+        "assessment_requirements",
+    )
 
+    graph.add_edge(
+        "assessment_requirements",
+        "retriever",
+    )
    
     # RETRIEVAL
    
@@ -76,10 +85,14 @@ def create_graph():
     # CHUNK REASONING
    
 
-    graph.add_edge(
-        "chunk_reasoning",
-        "assessment",
-    )
+    graph.add_conditional_edges(
+     "chunk_reasoning",
+    chunk_reasoning_router,
+    {
+        "assessment": "assessment",
+        "no_evidence": END,
+    },
+)
 
    
     # ASSESSMENT
@@ -111,6 +124,11 @@ def create_graph():
         "feedback",
         "assessment",
     )
+
+    graph.add_edge(
+     "assessment",
+     "assessment_approval",
+)
 
    
     # FINAL SUMMARY

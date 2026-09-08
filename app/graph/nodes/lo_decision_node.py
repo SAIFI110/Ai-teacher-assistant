@@ -44,23 +44,30 @@ def lo_decision_node(
     )
 
     message = (
-        "I found multiple relevant learning outcomes "
-        "for this assessment.\n\n"
+        "Here I found multiple available learning outcomes "
+        "According to your query.\n\n"
         "Please choose the learning outcome(s) you "
         "want to use by number:\n\n"
         f"{options}\n\n"
         "You can choose one or multiple."
     )
+    if state.get("selected_learning_outcomes"):
+     state["lo_selection_pending"] = False
+     return state
 
     state["lo_selection_pending"] = True
 
     teacher_selection = interrupt(
-        {
-            "type": "learning_outcome_selection",
-            "message": message,
-            "learning_outcomes": learning_outcomes,
-        }
-    )
+    {
+        "type": "learning_outcome_selection",
+        "message": message,
+    }
+)
+
+    print(
+     "RESUMED LO SELECTION:",
+     repr(teacher_selection)
+)
 
     # --------------------------------------------------
     # Teacher's selection

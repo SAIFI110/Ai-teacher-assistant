@@ -13,19 +13,62 @@ def curriculum_node(
     state: AssessmentState,
 ) -> AssessmentState:
 
-    if not state.get("topic"):
-        raise ValueError(
-            "Topic is missing from the conversation state."
-        )
 
     curriculum_data = load_curriculum()
+
+    # --------------------------------------------------
+    # NO TOPIC -> SHOW ALL AVAILABLE LEARNING OUTCOMES
+    # --------------------------------------------------
+
+    if not state.get("topic"):
+
+        curriculum_rows = load_curriculum(
+            return_rows=True
+        )
+
+
+        state["domain"] = "All Available Curriculum"
+
+        state["learning_outcomes"] = [
+            row["learning_outcome"]
+            for row in curriculum_rows
+        ]
+
+        state["selected_learning_outcomes"] = []
+
+        state["lo_selection_pending"] = (
+            len(state["learning_outcomes"]) > 1
+        )
+
+        print("\n=== ALL CURRICULUM LEARNING OUTCOMES ===")
+
+        for i, row in enumerate(
+            curriculum_rows,
+            start=1,
+        ):
+            print(
+                f"{i}. "
+                f"Domain: {row['domain']} | "
+                f"LO: {row['learning_outcome']}"
+            )
+
+        print(
+            "LO Selection Pending:",
+            state["lo_selection_pending"],
+        )
+
+        print("========================================\n")
+
+        return state
 
     result = curriculum_service.analyze_curriculum(
         teacher_query=state.get(
             "user_query",
             "",
         ),
-        topic=state["topic"],
+
+        topic=state.get("topic"),
+
         assessment_type=state.get(
             "assessment_type"
         ),
@@ -37,8 +80,6 @@ def curriculum_node(
 
     # Curriculum reasoning result
     state["domain"] = result.domain
-
-    state["subdomain"] = result.subdomain
 
     # LOs discovered by the agent
     state["learning_outcomes"] = (
@@ -56,7 +97,6 @@ def curriculum_node(
 
     print("\n=== CURRICULUM RESULT ===")
     print("Domain:", result.domain)
-    print("Subdomain:", result.subdomain)
     print("Learning Outcomes:")
 
     for i, lo in enumerate(
