@@ -15,7 +15,10 @@ def get_qdrant_client() -> QdrantClient:
     if _qdrant_client is None:
 
         _qdrant_client = QdrantClient(
-            url=Settings.QDRANT_URL,
+        url=Settings.QDRANT_URL,
+        api_key=Settings.QDRANT_API_KEY
+
+            
         )
 
     return _qdrant_client

@@ -56,8 +56,12 @@ class Settings:
    
 
     QDRANT_URL = os.getenv(
-        "QDRANT_URL",
-        "http://localhost:6333",
+        "QDRANT_URL"
+
+    )
+    QDRANT_API_KEY =os.getenv(
+        "Qdrant_API_KEY",
+
     )
 
     COLLECTION_NAME = os.getenv(
@@ -72,7 +76,7 @@ class Settings:
     TOP_K = int(
         os.getenv(
             "TOP_K",
-            5,
+            10,
         )
     )
 
