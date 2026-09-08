@@ -1,29 +1,9 @@
-from fastapi import APIRouter
-from pydantic import BaseModel
 from langgraph.types import Command
 from langchain_core.messages import HumanMessage
 
 from app.graph.graph import create_graph
 
-
-router = APIRouter()
-
 graph = create_graph()
-
-
-
- # REQUEST SCHEMAS
-
-
-class ChatRequest(BaseModel):
-    thread_id: str
-    message: str
-
-
-class ResumeRequest(BaseModel):
-    thread_id: str
-    approval_status: str
-    feedback: str = ""
 
 
 
@@ -98,18 +78,17 @@ def build_chat_response(config, result):
 # CHAT
 
 
-@router.post("/chat")
-def chat(request: ChatRequest):
+def chat(thread_id: str, message: str):
 
     print("\n" + "=" * 80)
-    print("CHAT API HIT")
-    print("Thread ID :", request.thread_id)
-    print("Message   :", request.message)
+    print("CHAT CALLED")
+    print("Thread ID :", thread_id)
+    print("Message   :", message)
     print("=" * 80)
 
     config = {
         "configurable": {
-            "thread_id": request.thread_id
+            "thread_id": thread_id
         }
     }
 
@@ -145,7 +124,7 @@ def chat(request: ChatRequest):
 
             result = graph.invoke(
                 Command(
-                    resume=request.message
+                    resume=message
                 ),
                 config=config,
             )
@@ -183,7 +162,7 @@ def chat(request: ChatRequest):
 
             result = graph.invoke(
                 Command(
-                    resume=request.message
+                    resume=message
                 ),
                 config=config,
             )
@@ -229,11 +208,11 @@ def chat(request: ChatRequest):
         # Conversation
         "messages": [
             HumanMessage(
-                content=request.message
+                content=message
             )
         ],
 
-        "user_query": request.message,
+        "user_query": message,
         "teacher_response": None,
 
         # Intent
@@ -336,19 +315,18 @@ def chat(request: ChatRequest):
 # RESUME ASSESSMENT APPROVAL
 
 
-@router.post("/resume")
-def resume(request: ResumeRequest):
+def resume(thread_id: str, approval_status: str, feedback: str = ""):
 
     print("\n" + "=" * 80)
-    print("RESUME API HIT")
-    print("Thread ID :", request.thread_id)
-    print("Status    :", request.approval_status)
-    print("Feedback  :", request.feedback)
+    print("RESUME CALLED")
+    print("Thread ID :", thread_id)
+    print("Status    :", approval_status)
+    print("Feedback  :", feedback)
     print("=" * 80)
 
     config = {
         "configurable": {
-            "thread_id": request.thread_id
+            "thread_id": thread_id
         }
     }
 
@@ -396,10 +374,10 @@ def resume(request: ResumeRequest):
         Command(
             resume={
                 "approval_status":
-                    request.approval_status,
+                    approval_status,
 
                 "feedback":
-                    request.feedback,
+                    feedback,
             }
         ),
         config=config,

@@ -1,14 +1,13 @@
 import uuid
 
-import requests
 import streamlit as st
+
+from app.api.routes import chat, resume
 
 
 # ============================================================
 # CONFIG
 # ============================================================
-
-API_URL = "http://localhost:8000"
 
 
 st.set_page_config(
@@ -168,45 +167,25 @@ def normalize_response(result):
 # ============================================================
 
 def send_chat(message):
-    """Send message to FastAPI /chat."""
+    """Send message directly to backend chat function."""
 
-    payload = {
-        "thread_id": st.session_state.thread_id,
-        "message": message,
-    }
-
-    response = requests.post(
-        f"{API_URL}/chat",
-        json=payload,
-        timeout=180,
+    return chat(
+        thread_id=st.session_state.thread_id,
+        message=message,
     )
-
-    response.raise_for_status()
-
-    return response.json()
 
 
 def send_resume(
     approval_status,
     feedback="",
 ):
-    """Send assessment approval/revision to FastAPI."""
+    """Send assessment approval/revision directly to backend resume function."""
 
-    payload = {
-        "thread_id": st.session_state.thread_id,
-        "approval_status": approval_status,
-        "feedback": feedback,
-    }
-
-    response = requests.post(
-        f"{API_URL}/resume",
-        json=payload,
-        timeout=180,
+    return resume(
+        thread_id=st.session_state.thread_id,
+        approval_status=approval_status,
+        feedback=feedback,
     )
-
-    response.raise_for_status()
-
-    return response.json()
 
 
 # ============================================================
@@ -529,12 +508,6 @@ if (
 
                     st.rerun()
 
-                except requests.exceptions.RequestException as e:
-
-                    st.error(
-                        f"Backend request failed: {e}"
-                    )
-
                 except Exception as e:
 
                     st.error(
@@ -679,12 +652,6 @@ if (
 
                 st.rerun()
 
-            except requests.exceptions.RequestException as e:
-
-                st.error(
-                    f"Backend request failed: {e}"
-                )
-
             except Exception as e:
 
                 st.error(
@@ -768,13 +735,10 @@ if pending_node == "assessment_approval":
 
                     st.rerun()
 
-                except requests.exceptions.RequestException as e:
-
-                    st.error(
-                        f"Backend request failed: {e}"
-                    )
-
                 except Exception as e:
+                    st.error(
+                        f"Error: {e}"
+                    )
 
                     st.error(
                         f"Error: {e}"
@@ -827,12 +791,6 @@ if pending_node == "assessment_approval":
                         st.session_state.last_state = state
 
                         st.rerun()
-
-                    except requests.exceptions.RequestException as e:
-
-                        st.error(
-                            f"Backend request failed: {e}"
-                        )
 
                     except Exception as e:
 
@@ -1028,12 +986,6 @@ if prompt:
                 # --------------------------------------------
 
                 st.rerun()
-
-            except requests.exceptions.RequestException as e:
-
-                st.error(
-                    f"Backend request failed: {e}"
-                )
 
             except Exception as e:
 
