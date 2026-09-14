@@ -172,21 +172,19 @@ def normalize_response(result):
 def send_chat(message):
     """Send message directly to backend chat function."""
 
-    payload = {
-        "thread_id": st.session_state.thread_id,
-        "teacher_id": st.session_state.teacher_id.strip(),
-        "message": message,
-    }
+     
+    thread_id = st.session_state.thread_id
+    teacher_id = st.session_state.teacher_id,
+    message = message
+    print(teacher_id)
+    
 
-    response = requests.post(
-        f"{API_URL}/chat",
-        json=payload,
-        timeout=180,
-    )
+    response = chat(thread_id=thread_id,teacher_id=teacher_id[0],message=message)
+    
 
-    response.raise_for_status()
+   # response.raise_for_status()
 
-    return response.json()
+    return response
 
 
 def send_resume(
@@ -690,24 +688,6 @@ if (
     # --------------------------------------------------------
 
     st.stop()
-
-
-# ============================================================
-# DISPLAY GENERATED ASSESSMENT
-# ============================================================
-
-if state:
-
-    assessment = state.get(
-        "assessment",
-        {},
-    )
-
-    if assessment:
-
-        display_assessment(
-            assessment
-        )
 
 
 # ============================================================
