@@ -702,6 +702,21 @@ if pending_node == "assessment_approval":
         "👨‍🏫 Review Assessment"
     )
 
+    # A requirements submission pauses the graph at approval and reruns this
+    # page without creating a chat-history entry. Render the generated work
+    # from graph state (with the interrupt as a fallback) before the controls.
+    assessment_to_review = state.get("assessment", {}) if state else {}
+
+    if not assessment_to_review and interrupt_data:
+        assessment_to_review = interrupt_data.get("assessment", {})
+
+    if assessment_to_review:
+        display_assessment(assessment_to_review)
+    else:
+        st.error(
+            "The generated assessment could not be loaded. Please try again."
+        )
+
     st.info(
         "Please review the generated assessment. "
         "You can approve it or request a revision."

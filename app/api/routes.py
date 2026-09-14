@@ -68,7 +68,11 @@ def build_chat_response(config, result):
 
     updated_state = graph.get_state(config)
 
-    response = dict(result)
+    # ``graph.invoke`` can return only this run's updates. At an approval
+    # interrupt that may omit the generated assessment, while the checkpoint
+    # already contains it. Use the checkpoint as the response base.
+    response = dict(updated_state.values)
+    response.update(dict(result))
 
     response.pop("__interrupt__", None)
 
