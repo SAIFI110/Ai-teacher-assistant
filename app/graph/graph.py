@@ -5,6 +5,9 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 
 from app.config import Settings
 from app.graph.builder import build_graph
+from app.graph.nodes.load_last_assessment_node import (
+    load_last_assessment_node,
+)
 
 from app.graph.router import (
     conversation_router,
@@ -12,6 +15,7 @@ from app.graph.router import (
     requirement_router,
     lo_decision_router,
     chunk_reasoning_router,
+    last_assessment_router,
 )
 
 conn = sqlite3.connect(
@@ -44,9 +48,24 @@ def create_graph():
     conversation_router,
     {
         "requirement_check": "requirement_check",
+        "load_last_assessment": "load_last_assessment",
         END: END,
     },
 )
+
+    graph.add_node(
+        "load_last_assessment",
+        load_last_assessment_node,
+    )
+
+    graph.add_conditional_edges(
+        "load_last_assessment",
+        last_assessment_router,
+        {
+            "feedback": "feedback",
+            END: END,
+        },
+    )
 
     graph.add_conditional_edges(
     "requirement_check",

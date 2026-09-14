@@ -12,6 +12,11 @@ def lo_decision_node(
         [],
     )
 
+    # The curriculum response can contain the same outcome more than once.
+    # Keep the original order while presenting each selectable outcome once.
+    learning_outcomes = list(dict.fromkeys(learning_outcomes))
+    state["learning_outcomes"] = learning_outcomes
+
     # No LO found
     if not learning_outcomes:
         raise ValueError(
@@ -36,20 +41,10 @@ def lo_decision_node(
     # Multiple relevant LOs
     # --------------------------------------------------
 
-    options = "\n".join(
-        f"{index + 1}. {lo}"
-        for index, lo in enumerate(
-            learning_outcomes
-        )
-    )
-
     message = (
         "Here I found multiple available learning outcomes "
-        "According to your query.\n\n"
-        "Please choose the learning outcome(s) you "
-        "want to use by number:\n\n"
-        f"{options}\n\n"
-        "You can choose one or multiple."
+        "according to your query. Please choose one or more "
+        "outcomes by number."
     )
     if state.get("selected_learning_outcomes"):
      state["lo_selection_pending"] = False
@@ -61,6 +56,7 @@ def lo_decision_node(
     {
         "type": "learning_outcome_selection",
         "message": message,
+        "learning_outcomes": learning_outcomes,
     }
 )
 

@@ -1,11 +1,38 @@
 from langgraph.types import interrupt
 
+from app.database.assessment_repository import assessment_repository
 from app.graph.state import AssessmentState
 
 
 def assessment_approval_node(
     state: AssessmentState,
 ) -> AssessmentState:
+
+    if not state.get("assessment_record_id"):
+        record = assessment_repository.save_assessment(
+            teacher_id=state["teacher_id"],
+            original_request=state.get(
+                "original_request",
+                state["user_query"],
+            ),
+            revision_request=(
+                state.get("assessment_feedback")
+                if state.get("parent_assessment_id")
+                else None
+            ),
+            assessment_type=state.get("assessment_type"),
+            difficulty=state.get("difficulty"),
+            topic=state.get("topic"),
+            domain=state.get("domain"),
+            subdomain=state.get("subdomain"),
+            learning_outcomes=state.get(
+                "selected_learning_outcomes"
+            ) or state.get("learning_outcomes", []),
+            context=state.get("context", ""),
+            assessment=state["assessment"],
+            parent_assessment_id=state.get("parent_assessment_id"),
+        )
+        state["assessment_record_id"] = record["assessment_id"]
 
     teacher_response = interrupt(
         {

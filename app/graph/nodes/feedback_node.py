@@ -30,6 +30,10 @@ def feedback_node(
     )
 
     feedback_context = f"""
+ORIGINAL ASSESSMENT:
+
+{json.dumps(state.get("assessment", {}), indent=2)}
+
 ORIGINAL EVIDENCE:
 
 {context}
@@ -40,9 +44,10 @@ TEACHER FEEDBACK:
 
 IMPORTANT:
 
-Regenerate the assessment according to the
-teacher feedback while remaining strictly grounded
-in the original retrieved evidence.
+Revise the original assessment according to the teacher feedback. Preserve
+its topic, learning outcomes, assessment type, and question count unless the
+teacher explicitly asks to change them. Make the requested quality changes
+while remaining strictly grounded in the original retrieved evidence.
 """
 
     result = (
@@ -78,6 +83,8 @@ in the original retrieved evidence.
     )
 
     state["assessment_approval_status"] = None
+    state["assessment_record_id"] = None
  
 
     return state
+import json

@@ -24,6 +24,9 @@ st.set_page_config(
 if "thread_id" not in st.session_state:
     st.session_state.thread_id = str(uuid.uuid4())
 
+if "teacher_id" not in st.session_state:
+    st.session_state.teacher_id = ""
+
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
@@ -169,10 +172,21 @@ def normalize_response(result):
 def send_chat(message):
     """Send message directly to backend chat function."""
 
-    return chat(
-        thread_id=st.session_state.thread_id,
-        message=message,
+    payload = {
+        "thread_id": st.session_state.thread_id,
+        "teacher_id": st.session_state.teacher_id.strip(),
+        "message": message,
+    }
+
+    response = requests.post(
+        f"{API_URL}/chat",
+        json=payload,
+        timeout=180,
     )
+
+    response.raise_for_status()
+
+    return response.json()
 
 
 def send_resume(
@@ -329,6 +343,16 @@ with st.sidebar:
     st.markdown("---")
 
     st.subheader("Session")
+
+    st.text_input(
+        "Teacher ID",
+        key="teacher_id",
+        placeholder="Use the same email or ID each time",
+        help=(
+            "Used to find your saved assessments in future sessions. "
+            "This is not an authentication system."
+        ),
+    )
 
     st.code(
         st.session_state.thread_id
@@ -883,6 +907,13 @@ else:
 # ============================================================
 
 if prompt:
+
+    if not st.session_state.teacher_id.strip():
+
+        st.error(
+            "Enter a Teacher ID in the sidebar before sending a message."
+        )
+        st.stop()
 
     # --------------------------------------------------------
     # Display user message

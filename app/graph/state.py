@@ -13,7 +13,9 @@ class AssessmentState(TypedDict):
     messages: Annotated[list, add_messages]
 
     user_query: str
+    original_request: str
     teacher_response: str | None
+    teacher_id: str
 
    
     # Intent Analysis
@@ -75,6 +77,8 @@ class AssessmentState(TypedDict):
    
 
     assessment: dict
+    assessment_record_id: str | None
+    parent_assessment_id: str | None
 
    
     # Assessment Approval

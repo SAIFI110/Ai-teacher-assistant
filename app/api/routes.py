@@ -1,9 +1,29 @@
+from fastapi import APIRouter
+from pydantic import BaseModel, Field
 from langgraph.types import Command
 from langchain_core.messages import HumanMessage
 
 from app.graph.graph import create_graph
 
+router = APIRouter()
+
 graph = create_graph()
+
+
+
+ # REQUEST SCHEMAS
+
+
+class ChatRequest(BaseModel):
+    thread_id: str
+    teacher_id: str = Field(min_length=1, max_length=255)
+    message: str
+
+
+class ResumeRequest(BaseModel):
+    thread_id: str
+    approval_status: str
+    feedback: str = ""
 
 
 
@@ -78,7 +98,7 @@ def build_chat_response(config, result):
 # CHAT
 
 
-def chat(thread_id: str, message: str):
+def chat(thread_id: str, message: str, teacher_id):
 
     print("\n" + "=" * 80)
     print("CHAT CALLED")
@@ -213,7 +233,9 @@ def chat(thread_id: str, message: str):
         ],
 
         "user_query": message,
+        "original_request": message,
         "teacher_response": None,
+        "teacher_id": teacher_id.strip(),
 
         # Intent
         "intent": "",
@@ -242,6 +264,8 @@ def chat(thread_id: str, message: str):
 
         # Assessment
         "assessment": {},
+        "assessment_record_id": None,
+        "parent_assessment_id": None,
 
         # Approval
         "assessment_approval_status": None,
@@ -399,4 +423,27 @@ def resume(thread_id: str, approval_status: str, feedback: str = ""):
     return build_chat_response(
         config,
         result
+    )
+
+
+# FASTAPI ENDPOINTS
+
+
+@router.post("/chat")
+def chat_endpoint(request: ChatRequest):
+    """Start or continue a teacher chat session."""
+    return chat(
+        thread_id=request.thread_id,
+        message=request.message,
+        teacher_id=request.teacher_id,
+    )
+
+
+@router.post("/resume")
+def resume_endpoint(request: ResumeRequest):
+    """Resume a graph waiting for assessment approval."""
+    return resume(
+        thread_id=request.thread_id,
+        approval_status=request.approval_status,
+        feedback=request.feedback,
     )

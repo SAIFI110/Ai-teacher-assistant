@@ -6,7 +6,17 @@ def conversation_router(state):
     if state.get("intent") == "create_assessment":
         return "requirement_check"
 
+    if state.get("intent") == "revise_assessment":
+        return "load_last_assessment"
+
     return END
+
+
+def last_assessment_router(state):
+    if state.get("error"):
+        return END
+
+    return "feedback"
 
 def requirement_router(state):
 

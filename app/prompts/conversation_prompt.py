@@ -42,6 +42,7 @@ Detect exactly ONE:
 - greeting
 - general_conversation
 - create_assessment
+- revise_assessment
 
 
 GREETING
@@ -101,6 +102,23 @@ create_assessment
 
 even if previous messages were greetings or general
 conversation.
+
+
+REVISE ASSESSMENT
+
+
+Use revise_assessment when the latest message explicitly refers to a
+previous assessment, for example "the last assessment", "the assessment
+you created yesterday", "make that quiz harder", or "revise the previous
+questions". The application will load the teacher's saved assessment and
+use the latest message as the revision instruction.
+
+Examples:
+
+"The last assessment you created is not worthy. Keep it, but make the
+questions more conceptual."
+
+"Revise yesterday's quiz with stronger application questions."
 
 
 FOLLOW-UP REQUESTS
